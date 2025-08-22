@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบเช็คชื่อ</title>
+</head>
+<body>
+    
+</body>
+</html><!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบเช็คกิจกรรม</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #3b82f6 0%, #1e40af 100%);
+        }
+        .card-shadow {
+            box-shadow: 0 10px 25px rgba(59, 130, 246, 0.1);
+        }
+        .student-card {
+            transition: all 0.3s ease;
+        }
+        .student-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 30px rgba(59, 130, 246, 0.15);
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .bounce {
+            animation: bounce 0.6s ease-in-out;
+        }
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-10px); }
+            60% { transform: translateY(-5px); }
+        }
+        .pulse-red {
+            animation: pulseRed 1s infinite;
+        }
+        @keyframes pulseRed {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .slide-in {
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(-100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes slideOut {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="min-h-screen gradient-bg">
+    <!-- Login Screen -->
+    <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-blue-800 mb-2">ระบบเช็คกิจกรรม</h1>
+                <p class="text-gray-600">เลือกประเภทการเข้าใช้งาน</p>
+            </div>
+            
+            <div class="space-y-4">
+                <button onclick="showAdminLogin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+                    เข้าสู่ระบบแอดมิน
+                </button>
+                <button onclick="showStudentLogin()" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+                    เข้าสู่ระบบนักเรียน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Login -->
+    <div id="adminLogin" class="hidden min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+            <div class="text-center mb-8">
+                <h2 class="text-2xl font-bold text-blue-800 mb-2">เข้าสู่ระบบแอดมิน</h2>
+            </div>
+            
+            <form onsubmit="adminLogin(event)" class="space-y-6">
+                <div>
+                    <label class="block text-gray-700 font-medium mb-2">ชื่อผู้ใช้</label>
+                    <input type="text" id="adminUsername" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="กรุณาใส่ชื่อผู้ใช้" required>
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-medium mb-2">รหัสผ่าน</label>
+                    <input type="password" id="adminPassword" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="กรุณาใส่รหัสผ่าน" required>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+                    เข้าสู่ระบบ
+                </button>
+                <button type="button" onclick="backToLogin()" class="w-full bg-gray-500 hover:bg-gray-600 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+                    กลับ
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Student Login -->
+    <div id="studentLogin" class="hidden min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+            <div class="text-center mb-8">
+                <h2 class="text-2xl font-bold text-blue-800 mb-2">เข้าสู่ระบบนักเรียน</h2>
+                <p class="text-gray-600">ดูข้อมูลการเช็คชื่อกิจกรรม</p>
+            </div>
+            
+            <div class="space-y-4">
+                <button onclick="studentLogin()" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+                    เข้าดูข้อมูล
+                </button>
+                <button type="button" onclick="backToLogin()" class="w-full bg-gray-500 hover:bg-gray-600 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+                    กลับ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Dashboard -->
+    <div id="adminDashboard" class="hidden min-h-screen">
+        <nav class="bg-white shadow-lg">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between h-16">
+                    <div class="flex items-center">
+                        <h1 class="text-xl font-bold text-blue-800">ระบบเช็คกิจกรรม - แอดมิน</h1>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <span class="text-gray-700">สวัสดี, Budsarawadee</span>
+                        <button onclick="logout()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition duration-300">
+                            ออกจากระบบ
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div class="max-w-7xl mx-auto p-6">
+            <!-- Grade Level Tabs -->
+            <div class="mb-6">
+                <div class="border-b border-gray-200">
+                    <nav class="-mb-px flex space-x-8">
+                        <button onclick="showGrade('pvs1')" class="grade-tab active border-b-2 border-blue-500 py-2 px-1 text-blue-600 font-medium">ปวช.1</button>
+                        <button onclick="showGrade('pvs2')" class="grade-tab border-b-2 border-transparent py-2 px-1 text-gray-500 hover:text-gray-700 font-medium">ปวช.2</button>
+                        <button onclick="showGrade('pvs3')" class="grade-tab border-b-2 border-transparent py-2 px-1 text-gray-500 hover:text-gray-700 font-medium">ปวช.3</button>
+                    </nav>
+                </div>
+            </div>
+
+            <!-- Date Selection and Controls -->
+            <div class="mb-6 bg-white rounded-xl shadow-lg p-6 fade-in">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center space-x-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">เลือกวันที่เช็คชื่อ</label>
+                            <input type="date" id="attendanceDate" class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" onchange="updateAttendanceDate()">
+                        </div>
+                        <div class="text-sm text-gray-600">
+                            <div>วันที่เลือก: <span id="selectedDateDisplay" class="font-semibold text-blue-600"></span></div>
+                        </div>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button onclick="showAttendanceHistory()" class="bg-purple-500 hover:bg-purple-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-300">
+                            📊 ประวัติการเช็คชื่อ
+                        </button>
+                        <button onclick="showAddStudentModal()" class="bg-green-500 hover:bg-green-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-300">
+                            ➕ เพิ่มนักเรียนใหม่
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Students Grid -->
+            <div id="studentsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <!-- Students will be populated here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Dashboard -->
+    <div id="studentDashboard" class="hidden min-h-screen">
+        <nav class="bg-white shadow-lg">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between h-16">
+                    <div class="flex items-center">
+                        <h1 class="text-xl font-bold text-blue-800">ระบบเช็คกิจกรรม - นักเรียน</h1>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <span class="text-gray-700">ดูข้อมูลการเช็คชื่อ</span>
+                        <button onclick="logout()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition duration-300">
+                            ออกจากระบบ
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div class="max-w-7xl mx-auto p-6">
+            <!-- Grade Level Tabs for Students -->
+            <div class="mb-6">
+                <div class="border-b border-gray-200">
+                    <nav class="-mb-px flex space-x-8">
+                        <button onclick="showStudentGrade('pvs1')" class="student-grade-tab active border-b-2 border-blue-500 py-2 px-1 text-blue-600 font-medium">ปวช.1</button>
+                        <button onclick="showStudentGrade('pvs2')" class="student-grade-tab border-b-2 border-transparent py-2 px-1 text-gray-500 hover:text-gray-700 font-medium">ปวช.2</button>
+                        <button onclick="showStudentGrade('pvs3')" class="student-grade-tab border-b-2 border-transparent py-2 px-1 text-gray-500 hover:text-gray-700 font-medium">ปวช.3</button>
+                    </nav>
+                </div>
+            </div>
+
+            <!-- Students Grid for View Only -->
+            <div id="studentViewGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <!-- Students will be populated here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Student Modal -->
+    <div id="addStudentModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+            <h3 class="text-2xl font-bold text-blue-800 mb-6 text-center">เพิ่มนักเรียนใหม่</h3>
+            <form onsubmit="addStudent(event)" class="space-y-4">
+                <div>
+                    <label class="block text-gray-700 font-medium mb-2">ชื่อ-นามสกุล</label>
+                    <input type="text" id="newStudentName" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="กรุณาใส่ชื่อ-นามสกุล" required>
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-medium mb-2">ระดับชั้น</label>
+                    <select id="newStudentGrade" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        <option value="pvs1">ปวช.1</option>
+                        <option value="pvs2">ปวช.2</option>
+                        <option value="pvs3">ปวช.3</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-medium mb-2">เลือกรูปภาพ</label>
+                    
+                    <!-- Photo Upload Option -->
+                    <div class="mb-4 p-4 border-2 border-dashed border-gray-300 rounded-lg text-center">
+                        <input type="file" id="photoUpload" accept="image/*" onchange="handlePhotoUpload(event)" class="hidden">
+                        <button type="button" onclick="document.getElementById('photoUpload').click()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition duration-300 mb-2">
+                            📷 อัปโหลดรูปภาพ
+                        </button>
+                        <div id="photoPreview" class="hidden">
+                            <img id="previewImage" class="w-20 h-20 rounded-full mx-auto object-cover border-2 border-blue-500">
+                            <button type="button" onclick="removePhoto()" class="text-red-500 text-sm mt-2 hover:text-red-700">ลบรูปภาพ</button>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-2">หรือเลือกไอคอนด้านล่าง</p>
+                    </div>
+
+                    <!-- Emoji Avatars -->
+                    <div class="grid grid-cols-4 gap-2">
+                        <button type="button" onclick="selectAvatar('👩‍🎓')" class="avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👩‍🎓</button>
+                        <button type="button" onclick="selectAvatar('👨‍🎓')" class="avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👨‍🎓</button>
+                        <button type="button" onclick="selectAvatar('👩‍💼')" class="avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👩‍💼</button>
+                        <button type="button" onclick="selectAvatar('👨‍💼')" class="avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👨‍💼</button>
+                        <button type="button" onclick="selectAvatar('👩‍🔬')" class="avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👩‍🔬</button>
+                        <button type="button" onclick="selectAvatar('👨‍🔬')" class="avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👨‍🔬</button>
+                        <button type="button" onclick="selectAvatar('👩‍💻')" class="avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👩‍💻</button>
+                        <button type="button" onclick="selectAvatar('👨‍💻')" class="avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👨‍💻</button>
+                    </div>
+                    <input type="hidden" id="selectedAvatar" value="👩‍🎓">
+                </div>
+                <div class="flex space-x-4 pt-4">
+                    <button type="submit" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+                        เพิ่มนักเรียน
+                    </button>
+                    <button type="button" onclick="closeAddStudentModal()" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+                        ยกเลิก
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Student Modal -->
+    <div id="editStudentModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+            <h3 class="text-2xl font-bold text-blue-800 mb-6 text-center">แก้ไขข้อมูลนักเรียน</h3>
+            <form onsubmit="updateStudent(event)" class="space-y-4">
+                <div>
+                    <label class="block text-gray-700 font-medium mb-2">ชื่อ-นามสกุล</label>
+                    <input type="text" id="editStudentName" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-medium mb-2">ระดับชั้น</label>
+                    <select id="editStudentGrade" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
+                        <option value="pvs1">ปวช.1</option>
+                        <option value="pvs2">ปวช.2</option>
+                        <option value="pvs3">ปวช.3</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-medium mb-2">เลือกรูปภาพ</label>
+                    
+                    <!-- Photo Upload Option for Edit -->
+                    <div class="mb-4 p-4 border-2 border-dashed border-gray-300 rounded-lg text-center">
+                        <input type="file" id="editPhotoUpload" accept="image/*" onchange="handleEditPhotoUpload(event)" class="hidden">
+                        <button type="button" onclick="document.getElementById('editPhotoUpload').click()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition duration-300 mb-2">
+                            📷 อัปโหลดรูปภาพ
+                        </button>
+                        <div id="editPhotoPreview" class="hidden">
+                            <img id="editPreviewImage" class="w-20 h-20 rounded-full mx-auto object-cover border-2 border-blue-500">
+                            <button type="button" onclick="removeEditPhoto()" class="text-red-500 text-sm mt-2 hover:text-red-700">ลบรูปภาพ</button>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-2">หรือเลือกไอคอนด้านล่าง</p>
+                    </div>
+
+                    <!-- Emoji Avatars for Edit -->
+                    <div class="grid grid-cols-4 gap-2">
+                        <button type="button" onclick="selectEditAvatar('👩‍🎓')" class="edit-avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👩‍🎓</button>
+                        <button type="button" onclick="selectEditAvatar('👨‍🎓')" class="edit-avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👨‍🎓</button>
+                        <button type="button" onclick="selectEditAvatar('👩‍💼')" class="edit-avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👩‍💼</button>
+                        <button type="button" onclick="selectEditAvatar('👨‍💼')" class="edit-avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👨‍💼</button>
+                        <button type="button" onclick="selectEditAvatar('👩‍🔬')" class="edit-avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👩‍🔬</button>
+                        <button type="button" onclick="selectEditAvatar('👨‍🔬')" class="edit-avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👨‍🔬</button>
+                        <button type="button" onclick="selectEditAvatar('👩‍💻')" class="edit-avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👩‍💻</button>
+                        <button type="button" onclick="selectEditAvatar('👨‍💻')" class="edit-avatar-option p-2 border-2 border-gray-300 rounded-lg text-2xl hover:border-blue-500 transition duration-300">👨‍💻</button>
+                    </div>
+                    <input type="hidden" id="editSelectedAvatar">
+                    <input type="hidden" id="editStudentId">
+                </div>
+                <div class="flex space-x-4 pt-4">
+                    <button type="submit" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+                        บันทึกการแก้ไข
+                    </button>
+                    <button type="button" onclick="closeEditStudentModal()" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-semibold py-3 px-6 rounded-lg transition duration-300">
+                        ยกเลิก
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Attendance History Modal -->
+    <div id="attendanceHistoryModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-blue-800">ประวัติการเช็คชื่อ</h3>
+                <button onclick="closeAttendanceHistory()" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+            </div>
+            
+            <div class="mb-4">
+                <select id="historyGradeFilter" onchange="filterHistoryByGrade()" class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    <option value="all">ทุกระดับชั้น</option>
+                    <option value="pvs1">ปวช.1</option>
+                    <option value="pvs2">ปวช.2</option>
+                    <option value="pvs3">ปวช.3</option>
+                </select>
+            </div>
+            
+            <div id="attendanceHistoryContent" class="space-y-4">
+                <!-- History content will be populated here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCC1wJh51XljGQSbSB01lj5oLf95kCsCTM",
+            authDomain: "activity-check-system-27964.firebaseapp.com",
+            projectId: "activity-check-system-27964",
+            storageBucket: "activity-check-system-27964.firebasestorage.app",
+            messagingSenderId: "337380381521",
+            appId: "1:337380381521:web:5fc2b3970",
+            measurementId: "G-4V3NH39ZML"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // Global variables
+        let studentsData = {
+            pvs1: [],
+            pvs2: [],
+            pvs3: []
+        };
+        let currentGrade = 'pvs1';
+        let currentUser = null;
+        let nextStudentId = 1;
+        let selectedDate = new Date().toISOString().split('T')[0];
+
+        // Firebase Database Functions
+        async function loadStudentsFromFirebase() {
+            try {
+                showNotification('กำลังโหลดข้อมูลนักเรียน...', 'info');
+                
+                const snapshot = await db.collection('students').get();
+                
+                // Reset students data
+                studentsData = { pvs1: [], pvs2: [], pvs3: [] };
+                let maxId = 0;
+                
+                snapshot.forEach(doc => {
+                    const student = { id: doc.id, ...doc.data() };
+                    const numericId = parseInt(doc.id);
+                    if (numericId > maxId) maxId = numericId;
+                    
+                    if (studentsData[student.grade]) {
+                        studentsData[student.grade].push(student);
+                    }
+                });
+                
+                nextStudentId = maxId + 1;
+                
+                // If no students exist, create sample data
+                if (snapshot.empty) {
+                    await createSampleData();
+                }
+                
+                renderStudents();
+                showNotification('โหลดข้อมูลเรียบร้อย', 'success');
+            } catch (error) {
+                console.error('Error loading students:', error);
+                showNotification('เกิดข้อผิดพลาดในการโหลดข้อมูล', 'error');
+                // Use local sample data as fallback
+                createLocalSampleData();
+            }
+        }
+
+        async function createSampleData() {
+            const sampleStudents = [
+                { id: '1', name: 'นางสาวอนัญญา ใจดี', image: '👩‍🎓', grade: 'pvs1', attendanceHistory: {}, activity: null },
+                { id: '2', name: 'นายสมชาย รักเรียน', image: '👨‍🎓', grade: 'pvs1', attendanceHistory: {}, activity: null },
+                { id: '3', name: 'นางสาวมาลี สวยงาม', image: '👩‍🎓', grade: 'pvs1', attendanceHistory: {}, activity: null },
+                { id: '4', name: 'นายวิชัย เก่งมาก', image: '👨‍🎓', grade: 'pvs1', attendanceHistory: {}, activity: null },
+                { id: '5', name: 'นางสาวสุดา ขยันดี', image: '👩‍🎓', grade: 'pvs1', attendanceHistory: {}, activity: null },
+                { id: '6', name: 'นายธนา มั่นใจ', image: '👨‍🎓', grade: 'pvs1', attendanceHistory: {}, activity: null },
+                { id: '7', name: 'นางสาวพิมพ์ใจ ดีเด่น', image: '👩‍🎓', grade: 'pvs2', attendanceHistory: {}, activity: null },
+                { id: '8', name: 'นายกิตติ ชาญฉลาด', image: '👨‍🎓', grade: 'pvs2', attendanceHistory: {}, activity: null },
+                { id: '9', name: 'นางสาวนิภา สง่างาม', image: '👩‍🎓', grade: 'pvs2', attendanceHistory: {}, activity: null },
+                { id: '10', name: 'นายอดิศักดิ์ เรียบร้อย', image: '👨‍🎓', grade: 'pvs2', attendanceHistory: {}, activity: null },
+                { id: '11', name: 'นางสาวจิรา มีความสุข', image: '👩‍🎓', grade: 'pvs2', attendanceHistory: {}, activity: null },
+                { id: '12', name: 'นายประยุทธ์ ตั้งใจ', image: '👨‍🎓', grade: 'pvs2', attendanceHistory: {}, activity: null },
+                { id: '13', name: 'นางสาวสิริพร เป็นผู้นำ', image: '👩‍🎓', grade: 'pvs3', attendanceHistory: {}, activity: null },
+                { id: '14', name: 'นายชัยวัฒน์ มุ่งมั่น', image: '👨‍🎓', grade: 'pvs3', attendanceHistory: {}, activity: null },
+                { id: '15', name: 'นางสาวรัตนา ซื่อสัตย์', image: '👩‍🎓', grade: 'pvs3', attendanceHistory: {}, activity: null },
+                { id: '16', name: 'นายสุรชัย ใฝ่รู้', image: '👨‍🎓', grade: 'pvs3', attendanceHistory: {}, activity: null },
+                { id: '17', name: 'นางสาวปรียา มีวินัย', image: '👩‍🎓', grade: 'pvs3', attendanceHistory: {}, activity: null },
+                { id: '18', name: 'นายธีรพงษ์ รับผิดชอบ', image: '👨‍🎓', grade: 'pvs3', attendanceHistory: {}, activity: null }
+            ];
+
+            const batch = db.batch();
+            sampleStudents.forEach(student => {
+                const docRef = db.collection('students').doc(student.id);
+                batch.set(docRef, student);
+                studentsData[student.grade].push(student);
+            });
+
+            await batch.commit();
+            nextStudentId = 19;
+        }
+
+        function createLocalSampleData() {
+            studentsData = {
+                pvs1: [
+                    { id: 1, name: 'นางสาวอนัญญา ใจดี', image: '👩‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 2, name: 'นายสมชาย รักเรียน', image: '👨‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 3, name: 'นางสาวมาลี สวยงาม', image: '👩‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 4, name: 'นายวิชัย เก่งมาก', image: '👨‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 5, name: 'นางสาวสุดา ขยันดี', image: '👩‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 6, name: 'นายธนา มั่นใจ', image: '👨‍🎓', attendanceHistory: {}, activity: null }
+                ],
+                pvs2: [
+                    { id: 7, name: 'นางสาวพิมพ์ใจ ดีเด่น', image: '👩‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 8, name: 'นายกิตติ ชาญฉลาด', image: '👨‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 9, name: 'นางสาวนิภา สง่างาม', image: '👩‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 10, name: 'นายอดิศักดิ์ เรียบร้อย', image: '👨‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 11, name: 'นางสาวจิรา มีความสุข', image: '👩‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 12, name: 'นายประยุทธ์ ตั้งใจ', image: '👨‍🎓', attendanceHistory: {}, activity: null }
+                ],
+                pvs3: [
+                    { id: 13, name: 'นางสาวสิริพร เป็นผู้นำ', image: '👩‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 14, name: 'นายชัยวัฒน์ มุ่งมั่น', image: '👨‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 15, name: 'นางสาวรัตนา ซื่อสัตย์', image: '👩‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 16, name: 'นายสุรชัย ใฝ่รู้', image: '👨‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 17, name: 'นางสาวปรียา มีวินัย', image: '👩‍🎓', attendanceHistory: {}, activity: null },
+                    { id: 18, name: 'นายธีรพงษ์ รับผิดชอบ', image: '👨‍🎓', attendanceHistory: {}, activity: null }
+                ]
+            };
+            nextStudentId = 19;
+        }
+
+        async function saveStudentToFirebase(student) {
+            try {
+                await db.collection('students').doc(student.id.toString()).set(student);
+                return true;
+            } catch (error) {
+                console.error('Error saving student:', error);
+                return false;
+            }
+        }
+
+        async function updateStudentInFirebase(student) {
+            try {
+                await db.collection('students').doc(student.id.toString()).update(student);
+                return true;
+            } catch (error) {
+                console.error('Error updating student:', error);
+                return false;
+            }
+        }
+
+        async function deleteStudentFromFirebase(studentId) {
+            try {
+                await db.collection('students').doc(studentId.toString()).delete();
+                return true;
+            } catch (error) {
+                console.error('Error deleting student:', error);
+                return false;
+            }
+        }
+
+        function showAdminLogin() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('adminLogin').classList.remove('hidden');
+        }
+
+        function showStudentLogin() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('studentLogin').classList.remove('hidden');
+        }
+
+        function backToLogin() {
+            document.getElementById('adminLogin').classList.add('hidden');
+            document.getElementById('studentLogin').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('hidden');
+        }
+
+        async function adminLogin(event) {
+            event.preventDefault();
+            const username = document.getElementById('adminUsername').value;
+            const password = document.getElementById('adminPassword').value;
+
+            if (username === 'Budsarawadee' && password === 'Tatoey_2005') {
+                currentUser = { type: 'admin', name: 'Budsarawadee' };
+                document.getElementById('adminLogin').classList.add('hidden');
+                document.getElementById('adminDashboard').classList.remove('hidden');
+                initializeDatePicker();
+                
+                // Load data from Firebase
+                await loadStudentsFromFirebase();
+                showGrade('pvs1');
+            } else {
+                alert('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+            }
+        }
+
+        function initializeDatePicker() {
+            const dateInput = document.getElementById('attendanceDate');
+            dateInput.value = selectedDate;
+            updateSelectedDateDisplay();
+        }
+
+        function updateAttendanceDate() {
+            selectedDate = document.getElementById('attendanceDate').value;
+            updateSelectedDateDisplay();
+            renderStudents(); // Re-render to show attendance for selected date
+        }
+
+        function updateSelectedDateDisplay() {
+            const dateDisplay = document.getElementById('selectedDateDisplay');
+            const date = new Date(selectedDate + 'T00:00:00');
+            const options = { 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric',
+                weekday: 'long'
+            };
+            dateDisplay.textContent = date.toLocaleDateString('th-TH', options);
+        }
+
+        async function studentLogin() {
+            currentUser = { type: 'student' };
+            document.getElementById('studentLogin').classList.add('hidden');
+            document.getElementById('studentDashboard').classList.remove('hidden');
+            
+            // Load data from Firebase
+            await loadStudentsFromFirebase();
+            showStudentGrade('pvs1');
+        }
+
+        function logout() {
+            currentUser = null;
+            document.getElementById('adminDashboard').classList.add('hidden');
+            document.getElementById('studentDashboard').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            
+            // Reset forms
+            document.getElementById('adminUsername').value = '';
+            document.getElementById('adminPassword').value = '';
+        }
+
+        function showGrade(grade) {
+            currentGrade = grade;
+            
+            // Update tab styles
+            document.querySelectorAll('.grade-tab').forEach(tab => {
+                tab.classList.remove('active', 'border-blue-500', 'text-blue-600');
+                tab.classList.add('border-transparent', 'text-gray-500');
+            });
+            event.target.classList.add('active', 'border-blue-500', 'text-blue-600');
+            event.target.classList.remove('border-transparent', 'text-gray-500');
+            
+            renderStudents();
+        }
+
+        function renderStudents() {
+            const grid = document.getElementById('studentsGrid');
+            const students = studentsData[currentGrade];
+            
+            grid.innerHTML = students.map((student, index) => {
+                const currentStatus = student.attendanceHistory[selectedDate] || null;
+                const absentCount = getAbsentCount(student);
+                const autoFail = absentCount >= 4;
+                const finalActivity = autoFail ? 'fail' : student.activity;
+                
+                return `
+                <div class="student-card bg-white rounded-xl card-shadow p-6 fade-in ${autoFail ? 'pulse-red' : ''}" style="animation-delay: ${index * 0.1}s">
+                    <div class="text-center mb-4 relative">
+                        <div class="absolute top-0 right-0 flex space-x-1">
+                            <button onclick="editStudent(${student.id})" class="bg-blue-500 hover:bg-blue-600 text-white text-xs px-2 py-1 rounded transition duration-300" title="แก้ไข">✏️</button>
+                            <button onclick="deleteStudent(${student.id})" class="bg-red-500 hover:bg-red-600 text-white text-xs px-2 py-1 rounded transition duration-300" title="ลบ">🗑️</button>
+                        </div>
+                        ${absentCount >= 4 ? '<div class="absolute top-0 left-0 bg-red-500 text-white text-xs px-2 py-1 rounded-full">⚠️ ขาดเกิน</div>' : ''}
+                        <div class="mb-3">
+                            ${student.image.startsWith('data:') ? 
+                                `<img src="${student.image}" class="w-16 h-16 rounded-full mx-auto object-cover border-2 border-gray-200">` : 
+                                `<div class="text-6xl">${student.image}</div>`
+                            }
+                        </div>
+                        <h3 class="font-semibold text-gray-800 text-sm">${student.name}</h3>
+                        <div class="text-xs text-gray-500 mt-1">ขาด: ${absentCount} ครั้ง</div>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <div class="text-center">
+                            <p class="text-xs text-gray-600 mb-2">สถานะการเข้าร่วม (${formatDateThai(selectedDate)})</p>
+                            <div class="flex justify-center space-x-1">
+                                <button onclick="updateStatus(${student.id}, 'present')" 
+                                        class="status-btn ${currentStatus === 'present' ? 'bg-green-500 text-white bounce' : 'bg-gray-200 text-gray-600'} px-2 py-1 rounded text-xs transition duration-300">มา</button>
+                                <button onclick="updateStatus(${student.id}, 'late')" 
+                                        class="status-btn ${currentStatus === 'late' ? 'bg-yellow-500 text-white bounce' : 'bg-gray-200 text-gray-600'} px-2 py-1 rounded text-xs transition duration-300">สาย</button>
+                                <button onclick="updateStatus(${student.id}, 'leave')" 
+                                        class="status-btn ${currentStatus === 'leave' ? 'bg-blue-500 text-white bounce' : 'bg-gray-200 text-gray-600'} px-2 py-1 rounded text-xs transition duration-300">ลา</button>
+                                <button onclick="updateStatus(${student.id}, 'absent')" 
+                                        class="status-btn ${currentStatus === 'absent' ? 'bg-red-500 text-white bounce' : 'bg-gray-200 text-gray-600'} px-2 py-1 rounded text-xs transition duration-300">ขาด</button>
+                            </div>
+                        </div>
+                        
+                        <div class="text-center">
+                            <p class="text-xs text-gray-600 mb-2">ผลการประเมิน ${autoFail ? '(อัตโนมัติ)' : ''}</p>
+                            <div class="flex justify-center space-x-1">
+                                <button onclick="updateActivity(${student.id}, 'pass')" 
+                                        class="activity-btn ${finalActivity === 'pass' ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-600'} px-3 py-1 rounded text-xs transition duration-300" ${autoFail ? 'disabled' : ''}>ผ่าน</button>
+                                <button onclick="updateActivity(${student.id}, 'fail')" 
+                                        class="activity-btn ${finalActivity === 'fail' ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-600'} px-3 py-1 rounded text-xs transition duration-300" ${autoFail ? 'disabled' : ''}>ไม่ผ่าน</button>
+                            </div>
+                            ${autoFail ? '<div class="text-xs text-red-600 mt-1">ขาดเกิน 4 ครั้ง = ไม่ผ่าน</div>' : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+            }).join('');
+        }
+
+        function formatDateThai(dateString) {
+            const date = new Date(dateString + 'T00:00:00');
+            return date.toLocaleDateString('th-TH', { 
+                day: 'numeric', 
+                month: 'short' 
+            });
+        }
+
+        function getAbsentCount(student) {
+            let count = 0;
+            for (const date in student.attendanceHistory) {
+                if (student.attendanceHistory[date] === 'absent') {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        async function updateStatus(studentId, status) {
+            // Find student across all grades
+            for (const grade in studentsData) {
+                const student = studentsData[grade].find(s => s.id === studentId);
+                if (student) {
+                    student.attendanceHistory[selectedDate] = status;
+                    
+                    // Auto-fail if absent count reaches 4
+                    const absentCount = getAbsentCount(student);
+                    if (absentCount >= 4) {
+                        student.activity = 'fail';
+                        // Show notification
+                        showNotification(`${student.name} ขาดเกิน 4 ครั้ง - ไม่ผ่านอัตโนมัติ`, 'warning');
+                    }
+                    
+                    // Save to Firebase
+                    const success = await updateStudentInFirebase(student);
+                    if (!success) {
+                        showNotification('เกิดข้อผิดพลาดในการบันทึกข้อมูล', 'error');
+                    }
+                    break;
+                }
+            }
+            renderStudents();
+        }
+
+        async function updateActivity(studentId, activity) {
+            // Find student across all grades
+            for (const grade in studentsData) {
+                const student = studentsData[grade].find(s => s.id === studentId);
+                if (student) {
+                    const absentCount = getAbsentCount(student);
+                    if (absentCount >= 4) {
+                        showNotification('ไม่สามารถเปลี่ยนผลการประเมินได้ เนื่องจากขาดเกิน 4 ครั้ง', 'error');
+                        return;
+                    }
+                    student.activity = activity;
+                    
+                    // Save to Firebase
+                    const success = await updateStudentInFirebase(student);
+                    if (!success) {
+                        showNotification('เกิดข้อผิดพลาดในการบันทึกข้อมูล', 'error');
+                    }
+                    break;
+                }
+            }
+            renderStudents();
+        }
+
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 z-50 px-6 py-3 rounded-lg text-white font-medium slide-in ${
+                type === 'error' ? 'bg-red-500' : 
+                type === 'warning' ? 'bg-yellow-500' : 
+                type === 'success' ? 'bg-green-500' : 'bg-blue-500'
+            }`;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease-in forwards';
+                setTimeout(() => {
+                    document.body.removeChild(notification);
+                }, 300);
+            }, 3000);
+        }
+
+        let currentStudentGrade = 'pvs1';
+
+        function showStudentGrade(grade) {
+            currentStudentGrade = grade;
+            
+            // Update tab styles
+            document.querySelectorAll('.student-grade-tab').forEach(tab => {
+                tab.classList.remove('active', 'border-blue-500', 'text-blue-600');
+                tab.classList.add('border-transparent', 'text-gray-500');
+            });
+            event.target.classList.add('active', 'border-blue-500', 'text-blue-600');
+            event.target.classList.remove('border-transparent', 'text-gray-500');
+            
+            renderStudentView();
+        }
+
+        function renderStudentView() {
+            const grid = document.getElementById('studentViewGrid');
+            const students = studentsData[currentStudentGrade];
+            
+            grid.innerHTML = students.map((student, index) => {
+                const absentCount = getAbsentCount(student);
+                const autoFail = absentCount >= 4;
+                const finalActivity = autoFail ? 'fail' : student.activity;
+                
+                return `
+                <div class="student-card bg-white rounded-xl card-shadow p-6 fade-in" style="animation-delay: ${index * 0.1}s">
+                    <div class="text-center mb-4">
+                        ${absentCount >= 4 ? '<div class="mb-2"><span class="bg-red-500 text-white text-xs px-2 py-1 rounded-full">⚠️ ขาดเกิน</span></div>' : ''}
+                        <div class="mb-3">
+                            ${student.image.startsWith('data:') ? 
+                                `<img src="${student.image}" class="w-16 h-16 rounded-full mx-auto object-cover border-2 border-gray-200">` : 
+                                `<div class="text-6xl">${student.image}</div>`
+                            }
+                        </div>
+                        <h3 class="font-semibold text-gray-800 text-sm">${student.name}</h3>
+                        <div class="text-xs text-gray-500 mt-1">ขาด: ${absentCount} ครั้ง</div>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <div class="text-center">
+                            <p class="text-xs text-gray-600 mb-2">สถานะการเข้าร่วม</p>
+                            <div class="flex justify-center">
+                                <span class="px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(student.attendanceHistory[selectedDate])}">
+                                    ${getStatusText(student.attendanceHistory[selectedDate])}
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <div class="text-center">
+                            <p class="text-xs text-gray-600 mb-2">ผลการประเมิน ${autoFail ? '(อัตโนมัติ)' : ''}</p>
+                            <div class="flex justify-center">
+                                <span class="px-3 py-1 rounded-full text-xs font-medium ${getActivityColor(finalActivity)}">
+                                    ${getActivityText(finalActivity)}
+                                </span>
+                            </div>
+                            ${autoFail ? '<div class="text-xs text-red-600 mt-1">ขาดเกิน 4 ครั้ง = ไม่ผ่าน</div>' : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+            }).join('');
+        }
+
+        function showAttendanceHistory() {
+            document.getElementById('attendanceHistoryModal').classList.remove('hidden');
+            renderAttendanceHistory();
+        }
+
+        function closeAttendanceHistory() {
+            document.getElementById('attendanceHistoryModal').classList.add('hidden');
+        }
+
+        function filterHistoryByGrade() {
+            renderAttendanceHistory();
+        }
+
+        function renderAttendanceHistory() {
+            const content = document.getElementById('attendanceHistoryContent');
+            const gradeFilter = document.getElementById('historyGradeFilter').value;
+            
+            let allStudents = [];
+            if (gradeFilter === 'all') {
+                for (const grade in studentsData) {
+                    allStudents = allStudents.concat(studentsData[grade].map(s => ({...s, grade})));
+                }
+            } else {
+                allStudents = studentsData[gradeFilter].map(s => ({...s, grade: gradeFilter}));
+            }
+
+            content.innerHTML = allStudents.map(student => {
+                const absentCount = getAbsentCount(student);
+                const autoFail = absentCount >= 4;
+                const finalActivity = autoFail ? 'fail' : student.activity;
+                
+                const attendanceDates = Object.keys(student.attendanceHistory).sort().reverse();
+                
+                return `
+                <div class="bg-gray-50 rounded-lg p-4 fade-in">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-12 h-12">
+                                ${student.image.startsWith('data:') ? 
+                                    `<img src="${student.image}" class="w-12 h-12 rounded-full object-cover border-2 border-gray-200">` : 
+                                    `<div class="text-2xl">${student.image}</div>`
+                                }
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-gray-800">${student.name}</h4>
+                                <p class="text-sm text-gray-600">${getGradeName(student.grade)} | ขาด: ${absentCount} ครั้ง</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="px-3 py-1 rounded-full text-xs font-medium ${getActivityColor(finalActivity)}">
+                                ${getActivityText(finalActivity)}
+                            </span>
+                            ${autoFail ? '<div class="text-xs text-red-600 mt-1">ขาดเกิน 4 ครั้ง</div>' : ''}
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-2">
+                        <h5 class="text-sm font-medium text-gray-700">ประวัติการเช็คชื่อ:</h5>
+                        ${attendanceDates.length > 0 ? 
+                            `<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+                                ${attendanceDates.map(date => `
+                                    <div class="flex justify-between items-center bg-white px-2 py-1 rounded text-xs">
+                                        <span>${formatDateThai(date)}</span>
+                                        <span class="px-2 py-1 rounded ${getStatusColor(student.attendanceHistory[date])}">
+                                            ${getStatusText(student.attendanceHistory[date])}
+                                        </span>
+                                    </div>
+                                `).join('')}
+                            </div>` : 
+                            '<p class="text-sm text-gray-500">ยังไม่มีการเช็คชื่อ</p>'
+                        }
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function getGradeName(grade) {
+            const gradeNames = { 'pvs1': 'ปวช.1', 'pvs2': 'ปวช.2', 'pvs3': 'ปวช.3' };
+            return gradeNames[grade] || grade;
+        }
+
+        function getStatusColor(status) {
+            switch(status) {
+                case 'present': return 'bg-green-100 text-green-800';
+                case 'late': return 'bg-yellow-100 text-yellow-800';
+                case 'leave': return 'bg-blue-100 text-blue-800';
+                case 'absent': return 'bg-red-100 text-red-800';
+                default: return 'bg-gray-100 text-gray-800';
+            }
+        }
+
+        function getStatusText(status) {
+            switch(status) {
+                case 'present': return 'มา';
+                case 'late': return 'สาย';
+                case 'leave': return 'ลา';
+                case 'absent': return 'ขาด';
+                default: return 'ยังไม่ได้เช็ค';
+            }
+        }
+
+        function getActivityColor(activity) {
+            switch(activity) {
+                case 'pass': return 'bg-green-100 text-green-800';
+                case 'fail': return 'bg-red-100 text-red-800';
+                default: return 'bg-gray-100 text-gray-800';
+            }
+        }
+
+        function getActivityText(activity) {
+            switch(activity) {
+                case 'pass': return 'ผ่าน';
+                case 'fail': return 'ไม่ผ่าน';
+                default: return 'ยังไม่ได้ประเมิน';
+            }
+        }
+
+        // Photo Upload Functions
+        function handlePhotoUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const imageData = e.target.result;
+                    document.getElementById('selectedAvatar').value = imageData;
+                    document.getElementById('previewImage').src = imageData;
+                    document.getElementById('photoPreview').classList.remove('hidden');
+                    
+                    // Clear emoji selection
+                    document.querySelectorAll('.avatar-option').forEach(btn => {
+                        btn.classList.remove('border-blue-500', 'bg-blue-100');
+                        btn.classList.add('border-gray-300');
+                    });
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function removePhoto() {
+            document.getElementById('photoPreview').classList.add('hidden');
+            document.getElementById('photoUpload').value = '';
+            document.getElementById('selectedAvatar').value = '👩‍🎓';
+            resetAvatarSelection();
+        }
+
+        function handleEditPhotoUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const imageData = e.target.result;
+                    document.getElementById('editSelectedAvatar').value = imageData;
+                    document.getElementById('editPreviewImage').src = imageData;
+                    document.getElementById('editPhotoPreview').classList.remove('hidden');
+                    
+                    // Clear emoji selection
+                    document.querySelectorAll('.edit-avatar-option').forEach(btn => {
+                        btn.classList.remove('border-blue-500', 'bg-blue-100');
+                        btn.classList.add('border-gray-300');
+                    });
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function removeEditPhoto() {
+            document.getElementById('editPhotoPreview').classList.add('hidden');
+            document.getElementById('editPhotoUpload').value = '';
+            document.getElementById('editSelectedAvatar').value = '👩‍🎓';
+            // Reset to first emoji
+            document.querySelectorAll('.edit-avatar-option').forEach(btn => {
+                btn.classList.remove('border-blue-500', 'bg-blue-100');
+                btn.classList.add('border-gray-300');
+            });
+            document.querySelector('.edit-avatar-option').classList.add('border-blue-500', 'bg-blue-100');
+        }
+
+        // Student Management Functions
+        function showAddStudentModal() {
+            document.getElementById('newStudentGrade').value = currentGrade;
+            document.getElementById('addStudentModal').classList.remove('hidden');
+            // Reset form
+            document.getElementById('newStudentName').value = '';
+            document.getElementById('selectedAvatar').value = '👩‍🎓';
+            document.getElementById('photoPreview').classList.add('hidden');
+            document.getElementById('photoUpload').value = '';
+            resetAvatarSelection();
+        }
+
+        function closeAddStudentModal() {
+            document.getElementById('addStudentModal').classList.add('hidden');
+        }
+
+        function selectAvatar(avatar) {
+            document.getElementById('selectedAvatar').value = avatar;
+            // Hide photo preview when selecting emoji
+            document.getElementById('photoPreview').classList.add('hidden');
+            document.getElementById('photoUpload').value = '';
+            
+            // Update visual selection
+            document.querySelectorAll('.avatar-option').forEach(btn => {
+                btn.classList.remove('border-blue-500', 'bg-blue-100');
+                btn.classList.add('border-gray-300');
+            });
+            event.target.classList.add('border-blue-500', 'bg-blue-100');
+            event.target.classList.remove('border-gray-300');
+        }
+
+        function resetAvatarSelection() {
+            document.querySelectorAll('.avatar-option').forEach(btn => {
+                btn.classList.remove('border-blue-500', 'bg-blue-100');
+                btn.classList.add('border-gray-300');
+            });
+            document.querySelector('.avatar-option').classList.add('border-blue-500', 'bg-blue-100');
+        }
+
+        async function addStudent(event) {
+            event.preventDefault();
+            const name = document.getElementById('newStudentName').value;
+            const grade = document.getElementById('newStudentGrade').value;
+            const avatar = document.getElementById('selectedAvatar').value;
+
+            const newStudent = {
+                id: nextStudentId++,
+                name: name,
+                image: avatar,
+                grade: grade,
+                attendanceHistory: {},
+                activity: null
+            };
+
+            // Save to Firebase first
+            const success = await saveStudentToFirebase(newStudent);
+            if (success) {
+                studentsData[grade].push(newStudent);
+                closeAddStudentModal();
+                
+                // Switch to the grade where student was added if different
+                if (grade !== currentGrade) {
+                    currentGrade = grade;
+                    updateGradeTabs();
+                }
+                
+                renderStudents();
+                showNotification('เพิ่มนักเรียนเรียบร้อยแล้ว', 'success');
+            } else {
+                nextStudentId--; // Rollback ID counter
+                showNotification('เกิดข้อผิดพลาดในการเพิ่มนักเรียน', 'error');
+            }
+        }
+
+        function editStudent(studentId) {
+            // Find student across all grades
+            let student = null;
+            let studentGrade = null;
+            
+            for (const grade in studentsData) {
+                const foundStudent = studentsData[grade].find(s => s.id === studentId);
+                if (foundStudent) {
+                    student = foundStudent;
+                    studentGrade = grade;
+                    break;
+                }
+            }
+
+            if (student) {
+                document.getElementById('editStudentId').value = studentId;
+                document.getElementById('editStudentName').value = student.name;
+                document.getElementById('editStudentGrade').value = studentGrade;
+                document.getElementById('editSelectedAvatar').value = student.image;
+                
+                // Reset photo upload
+                document.getElementById('editPhotoUpload').value = '';
+                document.getElementById('editPhotoPreview').classList.add('hidden');
+                
+                // Check if current image is a photo or emoji
+                if (student.image.startsWith('data:')) {
+                    // It's a photo
+                    document.getElementById('editPreviewImage').src = student.image;
+                    document.getElementById('editPhotoPreview').classList.remove('hidden');
+                    
+                    // Clear emoji selection
+                    document.querySelectorAll('.edit-avatar-option').forEach(btn => {
+                        btn.classList.remove('border-blue-500', 'bg-blue-100');
+                        btn.classList.add('border-gray-300');
+                    });
+                } else {
+                    // It's an emoji
+                    document.querySelectorAll('.edit-avatar-option').forEach(btn => {
+                        btn.classList.remove('border-blue-500', 'bg-blue-100');
+                        btn.classList.add('border-gray-300');
+                        if (btn.textContent === student.image) {
+                            btn.classList.add('border-blue-500', 'bg-blue-100');
+                            btn.classList.remove('border-gray-300');
+                        }
+                    });
+                }
+                
+                document.getElementById('editStudentModal').classList.remove('hidden');
+            }
+        }
+
+        function selectEditAvatar(avatar) {
+            document.getElementById('editSelectedAvatar').value = avatar;
+            // Hide photo preview when selecting emoji
+            document.getElementById('editPhotoPreview').classList.add('hidden');
+            document.getElementById('editPhotoUpload').value = '';
+            
+            // Update visual selection
+            document.querySelectorAll('.edit-avatar-option').forEach(btn => {
+                btn.classList.remove('border-blue-500', 'bg-blue-100');
+                btn.classList.add('border-gray-300');
+            });
+            event.target.classList.add('border-blue-500', 'bg-blue-100');
+            event.target.classList.remove('border-gray-300');
+        }
+
+        function closeEditStudentModal() {
+            document.getElementById('editStudentModal').classList.add('hidden');
+        }
+
+        async function updateStudent(event) {
+            event.preventDefault();
+            const studentId = parseInt(document.getElementById('editStudentId').value);
+            const newName = document.getElementById('editStudentName').value;
+            const newGrade = document.getElementById('editStudentGrade').value;
+            const newAvatar = document.getElementById('editSelectedAvatar').value;
+
+            // Find and remove student from current grade
+            let student = null;
+            for (const grade in studentsData) {
+                const index = studentsData[grade].findIndex(s => s.id === studentId);
+                if (index !== -1) {
+                    student = studentsData[grade].splice(index, 1)[0];
+                    break;
+                }
+            }
+
+            if (student) {
+                // Update student data
+                student.name = newName;
+                student.image = newAvatar;
+                student.grade = newGrade;
+                
+                // Save to Firebase
+                const success = await updateStudentInFirebase(student);
+                if (success) {
+                    // Add to new grade
+                    studentsData[newGrade].push(student);
+                    
+                    closeEditStudentModal();
+                    
+                    // Switch to the grade where student was moved if different
+                    if (newGrade !== currentGrade) {
+                        currentGrade = newGrade;
+                        updateGradeTabs();
+                    }
+                    
+                    renderStudents();
+                    showNotification('แก้ไขข้อมูลนักเรียนเรียบร้อยแล้ว', 'success');
+                } else {
+                    // Rollback - add student back to original grade
+                    for (const grade in studentsData) {
+                        if (studentsData[grade].find(s => s.id === studentId)) {
+                            break;
+                        }
+                    }
+                    showNotification('เกิดข้อผิดพลาดในการแก้ไขข้อมูล', 'error');
+                }
+            }
+        }
+
+        async function deleteStudent(studentId) {
+            if (confirm('คุณแน่ใจหรือไม่ที่จะลบนักเรียนคนนี้? ข้อมูลการเช็คชื่อทั้งหมดจะถูกลบด้วย')) {
+                // Delete from Firebase first
+                const success = await deleteStudentFromFirebase(studentId);
+                if (success) {
+                    // Find and remove student from all grades
+                    for (const grade in studentsData) {
+                        const index = studentsData[grade].findIndex(s => s.id === studentId);
+                        if (index !== -1) {
+                            studentsData[grade].splice(index, 1);
+                            break;
+                        }
+                    }
+                    renderStudents();
+                    showNotification('ลบนักเรียนเรียบร้อยแล้ว', 'success');
+                } else {
+                    showNotification('เกิดข้อผิดพลาดในการลบนักเรียน', 'error');
+                }
+            }
+        }
+
+        function updateGradeTabs() {
+            document.querySelectorAll('.grade-tab').forEach(tab => {
+                tab.classList.remove('active', 'border-blue-500', 'text-blue-600');
+                tab.classList.add('border-transparent', 'text-gray-500');
+            });
+            
+            const gradeNames = { 'pvs1': 'ปวช.1', 'pvs2': 'ปวช.2', 'pvs3': 'ปวช.3' };
+            document.querySelectorAll('.grade-tab').forEach(tab => {
+                if (tab.textContent === gradeNames[currentGrade]) {
+                    tab.classList.add('active', 'border-blue-500', 'text-blue-600');
+                    tab.classList.remove('border-transparent', 'text-gray-500');
+                }
+            });
+        }
+
+        // Initialize first grade tab as active
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set initial active tab
+            const firstTab = document.querySelector('.grade-tab');
+            if (firstTab) {
+                firstTab.classList.add('active', 'border-blue-500', 'text-blue-600');
+                firstTab.classList.remove('border-transparent', 'text-gray-500');
+            }
+        });
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9731b9fbe548894d',t:'MTc1NTg1ODk1OS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
